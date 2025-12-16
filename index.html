@@ -1,0 +1,302 @@
+package pacman;
+
+import javax.swing.JFrame;
+
+public class GameFrame extends JFrame {
+
+    public GameFrame() {
+        setTitle("Pac-Man Algebra Challenge");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setResizable(false);
+
+        add(new GamePanel());
+        pack();
+        setLocationRelativeTo(null);
+        setVisible(true);
+    }
+
+    public static void main(String[] args) {
+        new GameFrame();
+    }
+}
+package pacman;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+
+public class GamePanel extends JPanel implements ActionListener, KeyListener {
+
+    private final int TILE = 40;
+    private Timer timer;
+
+    private PacMan pacman;
+    private Ghost[] ghosts;
+
+    private int score = 0;
+    private int lives = 3;
+    private int timeLeft = 600;
+
+    private boolean showWelcome = true;
+    private boolean gameWon = false;
+
+    private int[][] maze = {
+        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+        {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+        {1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,0,1},
+        {1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,1},
+        {1,1,1,0,1,1,1,0,1,1,1,1,1,1,1,0,1,1,0,1},
+        {1,0,0,0,0,0,0,0,1,2,0,0,0,0,0,0,0,0,0,1},
+        {1,0,1,1,1,0,1,1,1,1,1,1,1,0,1,1,1,0,0,1},
+        {1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,1},
+        {1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,0,1},
+        {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+    };
+
+    public GamePanel() {
+        setPreferredSize(new Dimension(800, 440));
+        setBackground(Color.BLACK);
+        setFocusable(true);
+        addKeyListener(this);
+
+        pacman = new PacMan(40, 40);
+
+        ghosts = new Ghost[] {
+            new Ghost(600, 200, 6, 5),
+            new Ghost(400, 120, -6, 5),
+            new Ghost(200, 300, 5, -6)
+        };
+
+        timer = new Timer(80, this);
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        if (showWelcome) {
+            drawWelcome(g);
+            return;
+        }
+
+        if (gameWon) {
+            drawFinalScreen(g);
+            return;
+        }
+
+        drawMaze(g);
+        pacman.draw(g);
+        for (Ghost ghost : ghosts) ghost.draw(g);
+
+        g.setColor(Color.YELLOW);
+        g.drawString("Score: " + score, 10, 430);
+        g.drawString("Lives: " + lives, 120, 430);
+        g.drawString("Time: " + timeLeft, 220, 430);
+    }
+
+    private void drawMaze(Graphics g) {
+        for (int r = 0; r < maze.length; r++) {
+            for (int c = 0; c < maze[0].length; c++) {
+                if (maze[r][c] == 1) {
+                    g.setColor(Color.BLUE);
+                    g.fillRect(c * TILE, r * TILE, TILE, TILE);
+                }
+                if (maze[r][c] == 0) {
+                    g.setColor(Color.WHITE);
+                    g.fillOval(c * TILE + 16, r * TILE + 16, 8, 8);
+                }
+                if (maze[r][c] == 2) {
+                    g.setColor(Color.RED);
+                    g.fillOval(c * TILE + 10, r * TILE + 10, 20, 20);
+                }
+            }
+        }
+    }
+
+    private void drawWelcome(Graphics g) {
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, getWidth(), getHeight());
+
+        g.setColor(Color.YELLOW);
+        g.setFont(new Font("Arial", Font.BOLD, 36));
+        g.drawString("PAC-MAN ALGEBRA QUEST", 170, 160);
+
+        g.setFont(new Font("Arial", Font.PLAIN, 20));
+        g.drawString("Eat dots, avoid ghosts,", 280, 220);
+        g.drawString("Solve Algebra to WIN!", 290, 250);
+
+        g.setFont(new Font("Arial", Font.BOLD, 18));
+        g.drawString("Press ENTER to Start", 300, 310);
+    }
+
+    private void drawFinalScreen(Graphics g) {
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, getWidth(), getHeight());
+
+        g.setColor(Color.GREEN);
+        g.setFont(new Font("Arial", Font.BOLD, 32));
+        g.drawString("🎉 CONGRATULATIONS!", 220, 170);
+
+        g.setFont(new Font("Arial", Font.BOLD, 24));
+        g.setColor(Color.YELLOW);
+        g.drawString("Final Score: " + score, 300, 220);
+
+        g.setFont(new Font("Arial", Font.PLAIN, 22));
+        g.setColor(Color.WHITE);
+        g.drawString("You solved the Algebra Clue!", 240, 260);
+        g.drawString("➡ Move on to your NEXT CLUE", 230, 300);
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        pacman.move(maze, TILE);
+        for (Ghost ghost : ghosts) ghost.move();
+
+        timeLeft--;
+
+        int row = pacman.y / TILE;
+        int col = pacman.x / TILE;
+
+        if (maze[row][col] == 0) {
+            maze[row][col] = -1;
+            score += 10;
+        }
+
+        if (maze[row][col] == 2) {
+            timer.stop();
+            showAlgebraQuestion();
+        }
+
+        repaint();
+    }
+
+    private void showAlgebraQuestion() {
+        String ans = JOptionPane.showInputDialog(
+            "Solve: x² − 2x − 3 = 0\nEnter x:"
+        );
+
+        if ("3".equals(ans)) {
+            gameWon = true;
+        } else {
+            JOptionPane.showMessageDialog(this, "Wrong Answer!");
+            System.exit(0);
+        }
+    }
+
+    public void keyPressed(KeyEvent e) {
+        if (showWelcome && e.getKeyCode() == KeyEvent.VK_ENTER) {
+            showWelcome = false;
+            timer.start();
+        }
+        pacman.keyPressed(e);
+    }
+
+    public void keyReleased(KeyEvent e) {
+        pacman.keyReleased(e);
+    }
+
+    public void keyTyped(KeyEvent e) {}
+}
+          package pacman;
+
+import java.awt.*;
+
+public class Ghost {
+
+    int x, y;
+    int dx, dy;
+
+    public Ghost(int x, int y, int dx, int dy) {
+        this.x = x;
+        this.y = y;
+        this.dx = dx;
+        this.dy = dy;
+    }
+
+    public void move() {
+        x += dx;
+        y += dy;
+
+        if (x < 40 || x > 720) dx = -dx;
+        if (y < 40 || y > 360) dy = -dy;
+    }
+
+    public void draw(Graphics g) {
+        g.setColor(Color.PINK);
+        g.fillOval(x, y, 30, 30);
+    }
+}
+          package pacman;
+
+import java.awt.*;
+import java.awt.event.KeyEvent;
+
+public class PacMan {
+
+    public int x, y;
+    private int speed = 7;
+
+    private int dx = 0, dy = 0;
+    private boolean moving = false;
+    private boolean mouthOpen = true;
+    private int animCounter = 0;
+
+    public PacMan(int x, int y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    public void move(int[][] maze, int TILE) {
+        if (!moving) return;
+
+        int nextX = x + dx;
+        int nextY = y + dy;
+
+        if (!hitsWall(nextX, nextY, maze, TILE)) {
+            x = nextX;
+            y = nextY;
+        }
+
+        animCounter++;
+        if (animCounter % 6 == 0) mouthOpen = !mouthOpen;
+    }
+
+    private boolean hitsWall(int nx, int ny, int[][] maze, int TILE) {
+        int left = nx / TILE;
+        int right = (nx + 29) / TILE;
+        int top = ny / TILE;
+        int bottom = (ny + 29) / TILE;
+
+        return maze[top][left] == 1 ||
+               maze[top][right] == 1 ||
+               maze[bottom][left] == 1 ||
+               maze[bottom][right] == 1;
+    }
+
+    public void draw(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g;
+        g2.setColor(Color.YELLOW);
+
+        if (mouthOpen && moving) {
+            g2.fillArc(x, y, 30, 30, 30, 300);
+        } else {
+            g2.fillOval(x, y, 30, 30);
+        }
+    }
+
+    public void keyPressed(KeyEvent e) {
+        switch (e.getKeyCode()) {
+            case KeyEvent.VK_LEFT:  dx = -speed; dy = 0; moving = true; break;
+            case KeyEvent.VK_RIGHT: dx = speed; dy = 0; moving = true; break;
+            case KeyEvent.VK_UP:    dx = 0; dy = -speed; moving = true; break;
+            case KeyEvent.VK_DOWN:  dx = 0; dy = speed; moving = true; break;
+        }
+    }
+
+    public void keyReleased(KeyEvent e) {
+        dx = dy = 0;
+        moving = false;
+        mouthOpen = false;
+    }
+}
